@@ -3,10 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import { useUser } from '../contexts/UserContext';
 import { userApi } from '../services/api';
 import BeeAvatar from '../components/Avatar/BeeAvatar';
+import CoinBadge from '../components/Rewards/CoinBadge';
+import DressUpBee from '../components/Rewards/DressUpBee';
+import { useRewards } from '../contexts/RewardsContext';
 
 export default function Home() {
   const navigate = useNavigate();
   const { currentUser, avatar } = useUser();
+  const { wallet } = useRewards();
   const [progress, setProgress] = useState<any>(null);
 
   useEffect(() => {
@@ -26,6 +30,18 @@ export default function Home() {
   };
 
   const menuItems = [
+    {
+      title: '🐝 3rd Grade Word Game',
+      description: 'Master all 50 class spelling words',
+      route: '/word-game',
+      color: 'from-bee-orange to-bee-gold',
+    },
+    {
+      title: '🏡 My Bee House',
+      description: 'Spend gold coins on dress-up and furniture',
+      route: '/bee-house',
+      color: 'from-amber-400 to-yellow-500',
+    },
     {
       title: '📝 Spelling Bee',
       description: 'Practice spelling with flashcards & tests',
@@ -72,9 +88,12 @@ export default function Home() {
           <h1 className="text-5xl md:text-6xl font-bold text-bee-orange mb-4 animate-float">
             🐝 Spelling Bee & Reading Coach
           </h1>
-          {currentUser && avatar && (
+          {currentUser && (
             <div className="flex flex-col items-center mb-6">
-              <BeeAvatar avatar={avatar} size="large" showStats />
+              {avatar ? <BeeAvatar avatar={avatar} size="large" showStats /> : <DressUpBee dress={wallet.dress} />}
+              <div className="mt-4">
+                <CoinBadge coins={wallet.coins} size="large" />
+              </div>
               <p className="text-3xl font-bold mt-4">Welcome back, {currentUser.name}!</p>
               {progress && (
                 <div className="mt-4 flex gap-6 text-lg">

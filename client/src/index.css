@@ -56,6 +56,16 @@
   animation: shine 2s infinite;
 }
 
+@keyframes coin-pop {
+  0% { transform: scale(0.4); opacity: 0; }
+  70% { transform: scale(1.15); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.animate-coin-pop {
+  animation: coin-pop 0.6s ease-out;
+}
+
 /* Flip card animation */
 .flip-card {
   perspective: 1000px;

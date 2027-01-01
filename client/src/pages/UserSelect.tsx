@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useUser } from '../contexts/UserContext';
 import { userApi, User } from '../services/api';
+import { createLocalStudent, loadLocalStudents, mergeStudents } from '../utils/localStudents';
 
 export default function UserSelect() {
   const navigate = useNavigate();
@@ -9,7 +10,7 @@ export default function UserSelect() {
   const [users, setUsers] = useState<User[]>([]);
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [newUserName, setNewUserName] = useState('');
-  const [newUserGrade, setNewUserGrade] = useState(2);
+  const [newUserGrade, setNewUserGrade] = useState(3);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -17,11 +18,13 @@ export default function UserSelect() {
   }, []);
 
   const loadUsers = async () => {
+    const localUsers = loadLocalStudents();
     try {
       const data = await userApi.getAll();
-      setUsers(data);
+      setUsers(mergeStudents(data, localUsers));
     } catch (error) {
       console.error('Error loading users:', error);
+      setUsers(localUsers);
     } finally {
       setLoading(false);
     }
@@ -43,7 +46,9 @@ export default function UserSelect() {
       navigate('/');
     } catch (error) {
       console.error('Error creating user:', error);
-      alert('Failed to create user. Please try again.');
+      const localUser = createLocalStudent(newUserName, newUserGrade);
+      setCurrentUser(localUser);
+      navigate('/');
     }
   };
 
@@ -90,6 +95,12 @@ export default function UserSelect() {
                   </button>
                 ))}
               </div>
+            )}
+
+            {users.length === 0 && (
+              <p className="text-center text-lg text-gray-600 mb-4">
+                Create a student to start the 3rd grade spelling game.
+              </p>
             )}
 
             <button

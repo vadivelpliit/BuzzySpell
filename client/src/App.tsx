@@ -1,9 +1,12 @@
 import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { UserProvider, useUser } from './contexts/UserContext';
+import { RewardsProvider } from './contexts/RewardsContext';
 import Home from './pages/Home';
 import UserSelect from './pages/UserSelect';
 import SpellingBeePage from './pages/SpellingBeePage';
+import WordListGamePage from './pages/WordListGamePage';
+import BeeHousePage from './pages/BeeHousePage';
 import ReadingPage from './pages/ReadingPage';
 import GoldenHive from './components/Gamification/GoldenHive';
 import ProgressTracker from './components/Gamification/ProgressTracker';
@@ -48,6 +51,22 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <SpellingBeePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/word-game"
+        element={
+          <ProtectedRoute>
+            <WordListGamePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/bee-house"
+        element={
+          <ProtectedRoute>
+            <BeeHousePage />
           </ProtectedRoute>
         }
       />
@@ -100,7 +119,9 @@ function App() {
   return (
     <BrowserRouter>
       <UserProvider>
-        <AppRoutes />
+        <RewardsProvider>
+          <AppRoutes />
+        </RewardsProvider>
       </UserProvider>
     </BrowserRouter>
   );
