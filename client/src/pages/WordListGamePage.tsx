@@ -113,7 +113,6 @@ export default function WordListGamePage() {
   const [tiles, setTiles] = useState<string[]>([]);
   const [usedTiles, setUsedTiles] = useState<number[]>([]);
   const [firstTry, setFirstTry] = useState(true);
-  const [showHint, setShowHint] = useState(false);
   const [results, setResults] = useState<SessionResult[]>([]);
   const [speaking, setSpeaking] = useState(false);
   const [statusMessage, setStatusMessage] = useState('');
@@ -138,7 +137,6 @@ export default function WordListGamePage() {
     setTyped('');
     setBuilt([]);
     setUsedTiles([]);
-    setShowHint(false);
     setFirstTry(true);
     setStatusMessage('');
     if (nextMode === 'learn') {
@@ -196,6 +194,27 @@ export default function WordListGamePage() {
     } else {
       await speakSafe(currentWord.spokenAs ?? currentWord.word);
     }
+    setSpeaking(false);
+  };
+
+  const hearMeaning = async () => {
+    if (!currentWord) return;
+    setSpeaking(true);
+    await speakSafe(currentWord.definition, 0.9);
+    setSpeaking(false);
+  };
+
+  const hearExample = async () => {
+    if (!currentWord) return;
+    setSpeaking(true);
+    await speakSafe(currentWord.sentence, 0.9);
+    setSpeaking(false);
+  };
+
+  const hearTrick = async () => {
+    if (!currentWord) return;
+    setSpeaking(true);
+    await speakSafe(currentWord.trick, 0.9);
     setSpeaking(false);
   };
 
@@ -387,7 +406,7 @@ export default function WordListGamePage() {
             <ModeCard
               emoji="🎤"
               title="Spelling Bee Stage"
-              text="Hear the word, definition, and sentence, then spell it from memory."
+              text="Hear the word, meaning, and example, then spell it from memory."
               onClick={() => startBee(false)}
             />
             <ModeCard
@@ -534,25 +553,41 @@ export default function WordListGamePage() {
             </h2>
           )}
 
-          <div className="flex justify-center mb-4">
+          <div className="flex flex-wrap justify-center gap-3 mb-4">
             <button
               onClick={() => void hearCurrent(mode !== 'learn' || phase !== 'study')}
               className="btn-primary text-xl"
               disabled={speaking}
             >
-              {speaking ? '🔊 Speaking...' : '🔊 Hear it'}
+              {speaking ? '🔊 Speaking...' : '🔊 Hear the word'}
             </button>
+            <button
+              onClick={() => void hearMeaning()}
+              className="btn-secondary text-lg"
+              disabled={speaking}
+            >
+              🔊 Hear the meaning
+            </button>
+            <button
+              onClick={() => void hearExample()}
+              className="btn-secondary text-lg"
+              disabled={speaking}
+            >
+              🔊 Hear the example
+            </button>
+            {(phase === 'retry' || phase === 'correct') && (
+              <button
+                onClick={() => void hearTrick()}
+                className="px-6 py-3 rounded-full bg-hive-medium font-bold"
+                disabled={speaking}
+              >
+                🔊 Hear the spelling trick
+              </button>
+            )}
           </div>
-
-          {(mode === 'learn' || showHint || phase === 'retry' || phase === 'correct') && (
-            <div className="bg-blue-50 rounded-xl p-4 mb-4 text-left">
-              <p className="text-lg"><strong>Meaning:</strong> {currentWord.definition}</p>
-              <p className="text-lg mt-2 italic">"{currentWord.sentence}"</p>
-              {(phase === 'study' || phase === 'retry' || phase === 'correct') && (
-                <p className="text-lg mt-2"><strong>Spelling trick:</strong> {currentWord.trick}</p>
-              )}
-            </div>
-          )}
+          <p className="text-center text-gray-600 mb-4">
+            Meaning and example are audio only, so you spell from listening.
+          </p>
 
           {mode === 'practice' && practiceKind === 'missing' && phase === 'guess' && (
             <p className="text-4xl font-mono tracking-[0.4em] text-center mb-4">
@@ -630,15 +665,6 @@ export default function WordListGamePage() {
                 <button type="submit" className="btn-primary text-xl">
                   Check spelling
                 </button>
-                {mode !== 'championship' && phase === 'guess' && (
-                  <button
-                    type="button"
-                    onClick={() => setShowHint(true)}
-                    className="btn-secondary"
-                  >
-                    Show meaning
-                  </button>
-                )}
               </div>
             </form>
           )}
