@@ -25,6 +25,7 @@ import {
   pickPracticeWords,
   saveWordListProgress,
 } from '../utils/wordListProgress';
+import { queueGameStateSave } from '../utils/gameStateSync';
 
 type Screen = 'hub' | 'play' | 'summary';
 type GameMode = 'learn' | 'practice' | 'bee' | 'championship';
@@ -79,20 +80,22 @@ function missingPattern(word: string): string[] {
   });
 }
 
-async function speakSafe(text: string, rate = 0.85): Promise<void> {
+async function speakSafe(text: string, rate = 0.85): Promise<boolean> {
   try {
     await speechService.speak(text, { rate, pitch: 1.05 });
+    return true;
   } catch {
-    // Keep the game playable if the browser blocks speech.
+    return false;
   }
 }
 
-async function speakBeeWord(word: StudyWord): Promise<void> {
+async function speakBeeWord(word: StudyWord): Promise<boolean> {
   const spoken = word.spokenAs ?? word.word;
-  await speakSafe(`The word is ${spoken}.`);
-  await speakSafe(word.definition, 0.9);
-  await speakSafe(word.sentence, 0.9);
-  await speakSafe(`${spoken}.`);
+  const first = await speakSafe(`The word is ${spoken}.`);
+  const meaning = await speakSafe(word.definition, 0.9);
+  const example = await speakSafe(word.sentence, 0.9);
+  const again = await speakSafe(`${spoken}.`);
+  return first && meaning && example && again;
 }
 
 export default function WordListGamePage() {
@@ -130,7 +133,10 @@ export default function WordListGamePage() {
 
   const persist = (next: WordListProgressMap) => {
     setProgress(next);
-    if (currentUser) saveWordListProgress(currentUser.id, next);
+    if (currentUser) {
+      saveWordListProgress(currentUser.id, next);
+      queueGameStateSave(currentUser.id);
+    }
   };
 
   const resetRoundUi = (word: StudyWord, nextMode: GameMode, nextKind: PracticeKind) => {
@@ -151,6 +157,7 @@ export default function WordListGamePage() {
 
   const startSession = (nextMode: GameMode, words: StudyWord[]) => {
     if (words.length === 0) return;
+    speechService.unlock();
     const firstKind: PracticeKind = nextMode === 'practice' ? 'scramble' : 'spell';
     setMode(nextMode);
     setQueue(words);
@@ -186,36 +193,48 @@ export default function WordListGamePage() {
     startSession(allWords ? 'championship' : 'bee', picked);
   };
 
+  const reportSpeechResult = (ok: boolean) => {
+    if (!ok) {
+      setStatusMessage('Sound did not play. Turn up the volume, then tap Hear the word again.');
+    }
+  };
+
   const hearCurrent = async (beeStyle = false) => {
     if (!currentWord) return;
+    speechService.unlock();
     setSpeaking(true);
-    if (beeStyle || mode === 'bee' || mode === 'championship') {
-      await speakBeeWord(currentWord);
-    } else {
-      await speakSafe(currentWord.spokenAs ?? currentWord.word);
-    }
+    const ok = beeStyle || mode === 'bee' || mode === 'championship'
+      ? await speakBeeWord(currentWord)
+      : await speakSafe(currentWord.spokenAs ?? currentWord.word);
     setSpeaking(false);
+    reportSpeechResult(ok);
   };
 
   const hearMeaning = async () => {
     if (!currentWord) return;
+    speechService.unlock();
     setSpeaking(true);
-    await speakSafe(currentWord.definition, 0.9);
+    const ok = await speakSafe(currentWord.definition, 0.9);
     setSpeaking(false);
+    reportSpeechResult(ok);
   };
 
   const hearExample = async () => {
     if (!currentWord) return;
+    speechService.unlock();
     setSpeaking(true);
-    await speakSafe(currentWord.sentence, 0.9);
+    const ok = await speakSafe(currentWord.sentence, 0.9);
     setSpeaking(false);
+    reportSpeechResult(ok);
   };
 
   const hearTrick = async () => {
     if (!currentWord) return;
+    speechService.unlock();
     setSpeaking(true);
-    await speakSafe(currentWord.trick, 0.9);
+    const ok = await speakSafe(currentWord.trick, 0.9);
     setSpeaking(false);
+    reportSpeechResult(ok);
   };
 
   useEffect(() => {
@@ -344,6 +363,15 @@ export default function WordListGamePage() {
             </p>
             <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
               <CoinBadge coins={wallet.coins} size="large" />
+              <button
+                onClick={() => {
+                  speechService.unlock();
+                  void speakSafe('Sound is on. Let’s spell!');
+                }}
+                className="btn-secondary"
+              >
+                🔊 Turn on sound
+              </button>
               <button onClick={() => navigate('/bee-house')} className="btn-primary">
                 Visit Bee House
               </button>

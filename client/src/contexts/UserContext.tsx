@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { User, Avatar, userApi } from '../services/api';
+import { getAuthToken, hydrateGameState, setAuthToken } from '../utils/gameStateSync';
 
 interface UserContextType {
   currentUser: User | null;
@@ -17,15 +18,46 @@ export function UserProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Load user from localStorage
-    const savedUser = localStorage.getItem('currentUser');
-    if (savedUser) {
-      const user = JSON.parse(savedUser);
-      setCurrentUser(user);
-      loadAvatar(user.id);
-    } else {
-      setLoading(false);
-    }
+    const restoreUser = async () => {
+      const savedUser = localStorage.getItem('currentUser');
+      if (!savedUser) {
+        setLoading(false);
+        return;
+      }
+
+      try {
+        const user = JSON.parse(savedUser) as User;
+        if (user.id > 0) {
+          const users = await userApi.getAll();
+          const stillExists = users.some((item) => item.id === user.id);
+          if (!stillExists || !getAuthToken()) {
+            localStorage.removeItem('currentUser');
+            setAuthToken(null);
+            setLoading(false);
+            return;
+          }
+          await hydrateGameState(user.id);
+        }
+        setCurrentUser(user);
+        await loadAvatar(user.id);
+      } catch (error) {
+        console.error('Error restoring user:', error);
+        try {
+          const user = JSON.parse(savedUser) as User;
+          if (user.id > 0 && !getAuthToken()) {
+            localStorage.removeItem('currentUser');
+            setLoading(false);
+            return;
+          }
+          setCurrentUser(user);
+          await loadAvatar(user.id);
+        } catch {
+          setLoading(false);
+        }
+      }
+    };
+
+    void restoreUser();
   }, []);
 
   const loadAvatar = async (userId: number) => {
@@ -52,6 +84,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
       loadAvatar(user.id);
     } else {
       localStorage.removeItem('currentUser');
+      setAuthToken(null);
       setAvatar(null);
     }
   };

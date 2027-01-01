@@ -9,7 +9,7 @@ import { useRewards } from '../contexts/RewardsContext';
 
 export default function Home() {
   const navigate = useNavigate();
-  const { currentUser, avatar } = useUser();
+  const { currentUser, avatar, setCurrentUser } = useUser();
   const { wallet } = useRewards();
   const [progress, setProgress] = useState<any>(null);
 
@@ -95,6 +95,16 @@ export default function Home() {
                 <CoinBadge coins={wallet.coins} size="large" />
               </div>
               <p className="text-3xl font-bold mt-4">Welcome back, {currentUser.name}!</p>
+              <button
+                onClick={() => {
+                  setCurrentUser(null);
+                  localStorage.removeItem('authToken');
+                  navigate('/users');
+                }}
+                className="mt-3 text-lg font-bold text-bee-orange underline"
+              >
+                Switch student
+              </button>
               {progress && (
                 <div className="mt-4 flex gap-6 text-lg">
                   <span>🎯 Current Streak: <strong>{progress.currentStreak} days</strong></span>

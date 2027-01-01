@@ -1,20 +1,20 @@
 // Web Speech API wrapper for TTS and Speech Recognition
 
 class SpeechService {
-  private synthesis: SpeechSynthesis;
+  private synthesis: SpeechSynthesis | null;
   private recognition: any; // SpeechRecognition
   private voices: SpeechSynthesisVoice[] = [];
+  private currentUtterance: SpeechSynthesisUtterance | null = null;
+  private unlocked = false;
 
   constructor() {
-    this.synthesis = window.speechSynthesis;
-    
-    // Load voices
+    this.synthesis = typeof window !== 'undefined' ? window.speechSynthesis : null;
     this.loadVoices();
-    if (speechSynthesis.onvoiceschanged !== undefined) {
-      speechSynthesis.onvoiceschanged = () => this.loadVoices();
+
+    if (this.synthesis) {
+      this.synthesis.addEventListener('voiceschanged', () => this.loadVoices());
     }
 
-    // Initialize speech recognition if available
     const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (SpeechRecognition) {
       this.recognition = new SpeechRecognition();
@@ -25,10 +25,30 @@ class SpeechService {
   }
 
   private loadVoices() {
-    this.voices = this.synthesis.getVoices();
+    this.voices = this.synthesis?.getVoices() ?? [];
   }
 
-  // Text-to-Speech
+  private pickVoice(): SpeechSynthesisVoice | undefined {
+    if (this.voices.length === 0) this.loadVoices();
+    return (
+      this.voices.find((voice) => voice.lang.startsWith('en') && voice.name.includes('Zira')) ||
+      this.voices.find((voice) => voice.lang.startsWith('en-US')) ||
+      this.voices.find((voice) => voice.lang.startsWith('en'))
+    );
+  }
+
+  unlock(): void {
+    if (!this.synthesis) return;
+    this.synthesis.resume();
+    if (this.unlocked) return;
+
+    const warmup = new SpeechSynthesisUtterance(' ');
+    warmup.volume = 0;
+    warmup.rate = 2;
+    this.synthesis.speak(warmup);
+    this.unlocked = true;
+  }
+
   speak(text: string, options?: {
     rate?: number;
     pitch?: number;
@@ -36,51 +56,80 @@ class SpeechService {
     voice?: string;
   }): Promise<void> {
     return new Promise((resolve, reject) => {
-      if (!this.synthesis) {
-        reject(new Error('Speech synthesis not supported'));
-        return;
-      }
-
-      // Cancel any ongoing speech
-      this.synthesis.cancel();
-
-      const utterance = new SpeechSynthesisUtterance(text);
-      
-      // Set options
-      utterance.rate = options?.rate || 0.9; // Slightly slower for children
-      utterance.pitch = options?.pitch || 1.1; // Slightly higher pitch
-      utterance.volume = options?.volume || 1;
-
-      // Select a child-friendly voice (prefer female voices)
-      if (options?.voice) {
-        const selectedVoice = this.voices.find(v => v.name === options.voice);
-        if (selectedVoice) utterance.voice = selectedVoice;
-      } else {
-        const preferredVoice = this.voices.find(v => 
-          v.lang.startsWith('en') && 
-          (v.name.includes('Female') || v.name.includes('Zira') || v.name.includes('Samantha'))
-        );
-        if (preferredVoice) utterance.voice = preferredVoice;
-      }
-
-      utterance.onend = () => resolve();
-      utterance.onerror = (error) => reject(error);
-
-      this.synthesis.speak(utterance);
+      void this.speakInternal(text, options).then(resolve).catch(reject);
     });
   }
 
-  // Stop speaking
-  stop() {
-    this.synthesis.cancel();
+  private async speakInternal(text: string, options?: {
+    rate?: number;
+    pitch?: number;
+    volume?: number;
+    voice?: string;
+  }): Promise<void> {
+    if (!this.synthesis) {
+      throw new Error('Speech synthesis not supported');
+    }
+
+    const spoken = text.trim();
+    if (!spoken) return;
+
+    this.unlock();
+
+    if (this.synthesis.speaking || this.synthesis.pending) {
+      this.synthesis.cancel();
+      await wait(80);
+    }
+
+    this.synthesis.resume();
+
+    await new Promise<void>((resolve, reject) => {
+      const utterance = new SpeechSynthesisUtterance(spoken);
+      this.currentUtterance = utterance;
+
+      utterance.lang = 'en-US';
+      utterance.rate = options?.rate || 0.9;
+      utterance.pitch = options?.pitch || 1.1;
+      utterance.volume = options?.volume ?? 1;
+
+      if (options?.voice) {
+        const selectedVoice = this.voices.find((voice) => voice.name === options.voice);
+        if (selectedVoice) utterance.voice = selectedVoice;
+      } else {
+        const preferredVoice = this.pickVoice();
+        if (preferredVoice) utterance.voice = preferredVoice;
+      }
+
+      const timeoutMs = Math.max(3500, spoken.length * 140);
+      const timeoutId = window.setTimeout(() => resolve(), timeoutMs);
+
+      utterance.onend = () => {
+        window.clearTimeout(timeoutId);
+        if (this.currentUtterance === utterance) this.currentUtterance = null;
+        resolve();
+      };
+      utterance.onerror = (event) => {
+        window.clearTimeout(timeoutId);
+        if (this.currentUtterance === utterance) this.currentUtterance = null;
+        if (event.error === 'interrupted' || event.error === 'canceled') {
+          resolve();
+          return;
+        }
+        reject(event);
+      };
+
+      this.synthesis?.speak(utterance);
+      this.synthesis?.resume();
+    });
   }
 
-  // Get available voices
+  stop() {
+    this.synthesis?.cancel();
+  }
+
   getVoices(): SpeechSynthesisVoice[] {
     return this.voices;
   }
 
-  // Speech Recognition
   startListening(onResult: (transcript: string) => void, onError?: (error: any) => void): void {
     if (!this.recognition) {
       console.error('Speech recognition not supported');
@@ -112,15 +161,19 @@ class SpeechService {
     }
   }
 
-  // Check if speech recognition is supported
   isRecognitionSupported(): boolean {
     return !!this.recognition;
   }
 
-  // Check if speech synthesis is supported
   isSynthesisSupported(): boolean {
     return !!this.synthesis;
   }
+}
+
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    window.setTimeout(resolve, ms);
+  });
 }
 
 export default new SpeechService();

@@ -17,3 +17,11 @@ export const generalLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
 });
+
+export const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  message: { error: 'Too many PIN tries. Please wait a few minutes.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});

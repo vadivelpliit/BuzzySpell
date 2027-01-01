@@ -9,6 +9,14 @@ const api = axios.create({
   },
 });
 
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('authToken');
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
 // Types
 export interface User {
   id: number;
@@ -16,6 +24,13 @@ export interface User {
   grade: number;
   created_at: string;
   last_active: string;
+  hasPin?: boolean;
+}
+
+export interface GameStatePayload {
+  wordProgress: Record<string, unknown>;
+  wallet: Record<string, unknown>;
+  updatedAt?: string | null;
 }
 
 export interface SpellingWord {
@@ -69,14 +84,37 @@ export interface MasteredWord {
 
 // User APIs
 export const userApi = {
-  create: async (name: string, grade: number = 2): Promise<User> => {
-    const response = await api.post('/user', { name, grade });
-    return response.data.user;
+  create: async (name: string, grade: number = 2, pin: string): Promise<{ user: User; token: string }> => {
+    const response = await api.post('/user', { name, grade, pin });
+    return response.data;
   },
 
   getAll: async (): Promise<User[]> => {
     const response = await api.get('/user');
     return response.data.users;
+  },
+
+  login: async (userId: number, pin: string): Promise<{ user: User; token: string }> => {
+    const response = await api.post(`/user/${userId}/login`, { pin });
+    return response.data;
+  },
+
+  setPin: async (userId: number, pin: string): Promise<{ user: User; token: string }> => {
+    const response = await api.post(`/user/${userId}/pin`, { pin });
+    return response.data;
+  },
+
+  getGameState: async (userId: number): Promise<GameStatePayload> => {
+    const response = await api.get(`/user/${userId}/game-state`);
+    return response.data;
+  },
+
+  saveGameState: async (userId: number, data: { wordProgress: unknown; wallet: unknown }): Promise<void> => {
+    await api.put(`/user/${userId}/game-state`, data);
+  },
+
+  delete: async (userId: number, pin?: string): Promise<void> => {
+    await api.delete(`/user/${userId}`, { data: { pin } });
   },
 
   getProgress: async (userId: number, grade: number = 2) => {

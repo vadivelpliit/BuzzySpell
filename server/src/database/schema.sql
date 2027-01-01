@@ -3,6 +3,8 @@ CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL,
   grade INTEGER NOT NULL DEFAULT 2,
+  pin_hash TEXT,
+  pin_salt TEXT,
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   last_active DATETIME DEFAULT CURRENT_TIMESTAMP
 );
@@ -98,8 +100,26 @@ CREATE TABLE IF NOT EXISTS word_attempts (
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
+-- Saved spelling-game progress, coins, dress-up, and house items
+CREATE TABLE IF NOT EXISTS game_state (
+  user_id INTEGER PRIMARY KEY,
+  word_progress_json TEXT NOT NULL DEFAULT '{}',
+  wallet_json TEXT NOT NULL DEFAULT '{}',
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+-- PIN login sessions
+CREATE TABLE IF NOT EXISTS login_sessions (
+  token TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
 -- Indexes for performance
 CREATE INDEX IF NOT EXISTS idx_spelling_progress_user ON spelling_progress(user_id);
 CREATE INDEX IF NOT EXISTS idx_reading_progress_user ON reading_progress(user_id);
 CREATE INDEX IF NOT EXISTS idx_daily_streaks_user_date ON daily_streaks(user_id, streak_date);
 CREATE INDEX IF NOT EXISTS idx_mastered_words_user ON mastered_words(user_id);
+CREATE INDEX IF NOT EXISTS idx_login_sessions_user ON login_sessions(user_id);

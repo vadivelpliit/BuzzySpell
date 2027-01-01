@@ -14,6 +14,7 @@ import {
   toggleDressItem,
   toggleHouseItem,
 } from '../utils/coinWallet';
+import { queueGameStateSave } from '../utils/gameStateSync';
 
 interface RewardsContextType {
   wallet: WalletState;
@@ -43,7 +44,10 @@ export function RewardsProvider({ children }: { children: ReactNode }) {
   const persist = (next: WalletState) => {
     walletRef.current = next;
     setWallet(next);
-    if (currentUser) saveWallet(currentUser.id, next);
+    if (currentUser) {
+      saveWallet(currentUser.id, next);
+      queueGameStateSave(currentUser.id);
+    }
   };
 
   const awardRound = (firstTryCount: number, wordCount: number, championship: boolean) => {

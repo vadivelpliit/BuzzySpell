@@ -16,10 +16,19 @@ db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
 
 // Run migrations immediately so tables exist before any prepare() below
+function ensureColumn(table: string, column: string, definition: string) {
+  const columns = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+  if (!columns.some((item) => item.name === column)) {
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${definition}`);
+  }
+}
+
 function runMigrations() {
   const schemaPath = path.join(__dirname, 'schema.sql');
   const schema = fs.readFileSync(schemaPath, 'utf-8');
   db.exec(schema);
+  ensureColumn('users', 'pin_hash', 'pin_hash TEXT');
+  ensureColumn('users', 'pin_salt', 'pin_salt TEXT');
   console.log('Database migrations completed successfully');
 }
 runMigrations();
@@ -29,7 +38,7 @@ export { runMigrations };
 // User operations
 export const userQueries = {
   create: db.prepare(`
-    INSERT INTO users (name, grade) VALUES (?, ?)
+    INSERT INTO users (name, grade, pin_hash, pin_salt) VALUES (?, ?, ?, ?)
   `),
   
   getById: db.prepare(`
@@ -37,11 +46,51 @@ export const userQueries = {
   `),
   
   getAll: db.prepare(`
-    SELECT * FROM users ORDER BY created_at DESC
+    SELECT id, name, grade, created_at, last_active,
+      CASE WHEN pin_hash IS NOT NULL AND pin_hash != '' THEN 1 ELSE 0 END AS has_pin
+    FROM users
+    ORDER BY created_at DESC
   `),
   
   updateLastActive: db.prepare(`
     UPDATE users SET last_active = CURRENT_TIMESTAMP WHERE id = ?
+  `),
+
+  setPin: db.prepare(`
+    UPDATE users SET pin_hash = ?, pin_salt = ? WHERE id = ?
+  `),
+
+  deleteById: db.prepare(`
+    DELETE FROM users WHERE id = ?
+  `),
+};
+
+export const sessionQueries = {
+  create: db.prepare(`
+    INSERT INTO login_sessions (token, user_id) VALUES (?, ?)
+  `),
+
+  get: db.prepare(`
+    SELECT token, user_id FROM login_sessions WHERE token = ?
+  `),
+
+  deleteByUser: db.prepare(`
+    DELETE FROM login_sessions WHERE user_id = ?
+  `),
+};
+
+export const gameStateQueries = {
+  get: db.prepare(`
+    SELECT word_progress_json, wallet_json, updated_at FROM game_state WHERE user_id = ?
+  `),
+
+  upsert: db.prepare(`
+    INSERT INTO game_state (user_id, word_progress_json, wallet_json, updated_at)
+    VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+    ON CONFLICT(user_id) DO UPDATE SET
+      word_progress_json = excluded.word_progress_json,
+      wallet_json = excluded.wallet_json,
+      updated_at = CURRENT_TIMESTAMP
   `),
 };
 
