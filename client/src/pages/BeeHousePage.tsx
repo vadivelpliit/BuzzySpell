@@ -52,21 +52,20 @@ export default function BeeHousePage() {
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
           <div>
             <h1 className="text-4xl font-bold text-bee-orange">My Bee House</h1>
-            <p className="text-lg text-gray-700">Spend gold coins on dress-up and cozy house things.</p>
+            <p className="text-lg text-gray-700">Spend gold coins, then look around your 3D bee room.</p>
           </div>
           <CoinBadge coins={wallet.coins} size="large" />
         </div>
 
-        <div className="grid lg:grid-cols-2 gap-6 mb-8">
-          <div className="card">
-            <h2 className="text-2xl font-bold text-bee-orange mb-3 text-center">Your bee</h2>
-            <DressUpBee dress={wallet.dress} />
-            <p className="text-center text-gray-600 mt-2">Tap owned clothes to wear or take off.</p>
-          </div>
-          <div>
-            <h2 className="text-2xl font-bold text-bee-orange mb-3 text-center">Your house</h2>
-            <BeeHouseScene house={wallet.house} dress={wallet.dress} />
-          </div>
+        <div className="mb-8">
+          <h2 className="text-2xl font-bold text-bee-orange mb-3 text-center">Your 3D bee room</h2>
+          <BeeHouseScene house={wallet.house} dress={wallet.dress} />
+        </div>
+
+        <div className="card mb-8">
+          <h2 className="text-2xl font-bold text-bee-orange mb-3 text-center">Your bee</h2>
+          <DressUpBee dress={wallet.dress} />
+          <p className="text-center text-gray-600 mt-2">Tap owned clothes to wear or take off.</p>
         </div>
 
         <div className="card mb-6">
